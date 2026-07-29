@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARENA BAJA — Tank Battle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root{
+    --bg-dark:#12160f;
+    --panel:#1d2417;
+    --panel-edge:#3a4530;
+    --accent-amber:#e0983f;
+    --accent-red:#c1453b;
+    --accent-green:#8fbf5e;
+    --text-cream:#eee7d3;
+    --text-dim:#a8a691;
+    --steel:#5b6a5e;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{
+    height:100%;
+    background:var(--bg-dark);
+    color:var(--text-cream);
+    font-family:'Share Tech Mono', monospace;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+  }
+  #app{
+    width:100%;
+    max-width:900px;
+    padding:14px;
+  }
+  h1{
+    font-family:'Oswald', sans-serif;
+    font-weight:700;
+    letter-spacing:3px;
+    text-transform:uppercase;
+    font-size:clamp(22px,4vw,34px);
+    color:var(--accent-amber);
+    text-align:center;
+    text-shadow:0 0 18px rgba(224,152,63,0.35);
+    margin-bottom:4px;
+  }
+  .subtitle{
+    text-align:center;
+    color:var(--text-dim);
+    font-size:12px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    margin-bottom:14px;
+  }
+  #stage{
+    position:relative;
+    width:100%;
+    border:2px solid var(--panel-edge);
+    background:var(--panel);
+    border-radius:4px;
+    box-shadow:0 0 0 1px #000, 0 20px 50px rgba(0,0,0,0.6);
+  }
+  /* corner brackets - signature HUD element */
+  .bracket{
+    position:absolute;
+    width:22px; height:22px;
+    border:3px solid var(--accent-amber);
+    z-index:5;
+    pointer-events:none;
+    opacity:0.85;
+  }
+  .bracket.tl{ top:-2px; left:-2px; border-right:none; border-bottom:none;}
+  .bracket.tr{ top:-2px; right:-2px; border-left:none; border-bottom:none;}
+  .bracket.bl{ bottom:-2px; left:-2px; border-right:none; border-top:none;}
+  .bracket.br{ bottom:-2px; right:-2px; border-left:none; border-top:none;}
+
+  #hud{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:8px 14px;
+    background:linear-gradient(180deg,#20291a,#171d12);
+    border-bottom:2px solid var(--panel-edge);
+    font-size:13px;
+    letter-spacing:1px;
+  }
+  .hud-block{ display:flex; flex-direction:column; align-items:center; min-width:70px;}
+  .hud-label{ color:var(--text-dim); font-size:10px; text-transform:uppercase; letter-spacing:2px;}
+  .hud-value{ font-family:'Oswald',sans-serif; font-weight:600; font-size:20px; color:var(--text-cream);}
+  #timerValue.low{ color:var(--accent-red); animation:pulse 0.6s infinite;}
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.35;} }
+  .score-p1{ color:var(--accent-green); }
+  .score-p2{ color:var(--accent-red); }
+  .radar{
+    display:flex; gap:4px;
+  }
+  .radar-dot{
+    width:9px; height:9px; border-radius:50%;
+    background:#2c3324;
+    border:1px solid var(--panel-edge);
+  }
+  .radar-dot.on{ background:var(--accent-amber); box-shadow:0 0 6px var(--accent-amber);}
+
+  canvas{
+    display:block;
+    width:100%;
+    height:auto;
+    background:#000;
+  }
+
+  #overlay{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:16px;
+    background:rgba(10,12,8,0.88);
+    text-align:center;
+    padding:20px;
+    z-index:10;
+  }
+  #overlay.hidden{ display:none; }
+  #overlay h2{
+    font-family:'Oswald',sans-serif;
+    font-weight:700;
+    letter-spacing:3px;
+    text-transform:uppercase;
+    font-size:clamp(20px,4vw,30px);
+    color:var(--accent-amber);
+  }
+  #overlay p{ color:var(--text-dim); font-size:13px; max-width:480px; line-height:1.7;}
+  .btn{
+    font-family:'Oswald',sans-serif;
+    font-weight:600;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    background:var(--accent-amber);
+    color:#1a1406;
+    border:none;
+    padding:12px 26px;
+    font-size:14px;
+    cursor:pointer;
+    clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+    transition:transform 0.12s ease, background 0.12s ease;
+  }
+  .btn:hover{ background:#f0ac57; transform:translateY(-2px); }
+  .btn:active{ transform:translateY(0); }
+  .btn.secondary{
+    background:transparent;
+    color:var(--accent-amber);
+    border:2px solid var(--accent-amber);
+    clip-path:none;
+    padding:10px 24px;
+  }
+  .btn-row{ display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
+
+  .keys{
+    display:flex; gap:26px; flex-wrap:wrap; justify-content:center;
+    font-size:12px; color:var(--text-dim);
+    margin-top:6px;
+  }
+  .keys b{ color:var(--text-cream); }
+  .kbd{
+    display:inline-block;
+    border:1px solid var(--steel);
+    border-bottom-width:2px;
+    padding:1px 6px;
+    border-radius:3px;
+    background:#252c1c;
+    color:var(--text-cream);
+    font-size:11px;
+  }
+
+  #toast{
+    position:absolute;
+    top:14px; left:50%;
+    transform:translateX(-50%);
+    background:rgba(20,24,15,0.9);
+    border:1px solid var(--accent-amber);
+    color:var(--accent-amber);
+    padding:6px 16px;
+    font-size:12px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    opacity:0;
+    transition:opacity 0.3s ease;
+    z-index:8;
+    pointer-events:none;
+  }
+  #toast.show{ opacity:1; }
+
+  #footer-controls{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:8px 14px;
+    background:#171d12;
+    border-top:2px solid var(--panel-edge);
+    font-size:11px;
+    color:var(--text-dim);
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  #muteBtn{
+    background:transparent;
+    border:1px solid var(--steel);
+    color:var(--text-cream);
+    padding:5px 12px;
+    font-family:'Share Tech Mono',monospace;
+    font-size:11px;
+    cursor:pointer;
+    letter-spacing:1px;
+  }
+  #muteBtn:hover{ border-color:var(--accent-amber); color:var(--accent-amber); }
+
+  .room-code{
+    font-family:'Oswald',sans-serif;
+    font-weight:700;
+    font-size:clamp(30px,7vw,46px);
+    letter-spacing:10px;
+    color:var(--accent-amber);
+    border:2px dashed var(--accent-amber);
+    padding:10px 22px;
+    border-radius:4px;
+    background:rgba(224,152,63,0.06);
+  }
+  #joinCodeInput{
+    font-family:'Oswald',sans-serif;
+    font-weight:700;
+    font-size:28px;
+    letter-spacing:8px;
+    text-align:center;
+    text-transform:uppercase;
+    width:220px;
+    max-width:80vw;
+    background:#171d12;
+    border:2px solid var(--panel-edge);
+    color:var(--text-cream);
+    padding:10px 8px;
+    border-radius:4px;
+  }
+  #joinCodeInput:focus{ outline:none; border-color:var(--accent-amber); }
+  .spinner{
+    width:26px; height:26px;
+    border:3px solid var(--panel-edge);
+    border-top-color:var(--accent-amber);
+    border-radius:50%;
+    animation:spin 0.8s linear infinite;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .net-error{ color:var(--accent-red); font-size:13px; }
+  .net-badge{
+    position:absolute;
+    top:14px; right:14px;
+    font-size:10px;
+    letter-spacing:1px;
+    padding:3px 9px;
+    border:1px solid var(--accent-green);
+    color:var(--accent-green);
+    background:rgba(20,24,15,0.85);
+    z-index:8;
+    text-transform:uppercase;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>Arena Baja</h1>
+  <div class="subtitle">Pertempuran Tank Taktis · 5 Level</div>
+
+  <div id="stage">
+    <span class="bracket tl"></span>
+    <span class="bracket tr"></span>
+    <span class="bracket bl"></span>
+    <span class="bracket br"></span>
+
+    <div id="hud">
+      <div class="hud-block">
+        <span class="hud-label">Level</span>
+        <span class="hud-value" id="levelValue">1/5</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label" id="p1Label">P1</span>
+        <span class="hud-value score-p1" id="p1Score">0</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Waktu</span>
+        <span class="hud-value" id="timerValue">45</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label" id="p2Label">CPU</span>
+        <span class="hud-value score-p2" id="p2Score">0</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Progres</span>
+        <div class="radar" id="radarDots"></div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <canvas id="game" width="800" height="420"></canvas>
+
+    <div id="footer-controls">
+      <span>ESC = Jeda</span>
+      <button id="muteBtn">🔊 SUARA ON</button>
+    </div>
+
+    <div id="overlay">
+      <h1 style="margin-bottom:0;">Arena Baja</h1>
+      <p>Tank arcade top-down dengan 5 level yang makin sulit. Kalahkan lawan sebanyak 3 kali dalam waktu yang tersedia untuk memenangkan level. Menangkan lebih banyak level daripada lawan untuk juara keseluruhan.</p>
+      <div class="btn-row">
+        <button class="btn" id="btn1P">1 PEMAIN — VS KOMPUTER</button>
+        <button class="btn secondary" id="btn2P">2 PEMAIN — 1 LAYAR</button>
+        <button class="btn secondary" id="btn3P">ONLINE — BEDA PERANGKAT</button>
+      </div>
+      <div class="keys">
+        <span><b>Pemain 1:</b> <span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> gerak · <span class="kbd">SPACE</span> tembak</span>
+        <span><b>Pemain 2:</b> <span class="kbd">↑</span><span class="kbd">↓</span><span class="kbd">←</span><span class="kbd">→</span> gerak · <span class="kbd">ENTER</span> tembak</span>
+        <span><b>Mode Online:</b> masing-masing perangkat pakai <span class="kbd">WASD</span> + <span class="kbd">SPACE</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- CANVAS SETUP ----------
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const GROUND_Y = H * 0.42; // horizon line
+
+  // ---------- AUDIO ----------
+  let audioCtx = null;
+  let muted = false;
+  function initAudio(){
+    if(!audioCtx){
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    } else if(audioCtx.state === 'suspended'){
+      audioCtx.resume();
+    }
+  }
+  function tone(freq, start, dur, type, vol, freqEnd){
+    if(muted || !audioCtx) return;
+    const t0 = audioCtx.currentTime + start;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type || 'square';
+    osc.frequency.setValueAtTime(freq, t0);
+    if(freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(freqEnd,20), t0 + dur);
+    gain.gain.setValueAtTime(vol || 0.12, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(t0); osc.stop(t0 + dur + 0.02);
+  }
+  function noiseBurst(start, dur, vol){
+    if(muted || !audioCtx) return;
+    const bufferSize = audioCtx.sampleRate * dur;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for(let i=0;i<bufferSize;i++){ data[i] = (Math.random()*2-1) * (1 - i/bufferSize); }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(vol || 0.2, audioCtx.currentTime + start);
+    src.connect(gain); gain.connect(audioCtx.destination);
+    src.start(audioCtx.currentTime + start);
+  }
+  function playShoot(){ tone(760, 0, 0.07, 'square', 0.07, 400); }
+  function playHit(){ tone(320,0,0.09,'square',0.12,140); }
+  function playExplosion(){ tone(220,0,0.4,'sawtooth',0.16,40); noiseBurst(0,0.35,0.18); }
+  function playLevelUp(){
+    [523,659,784,1047].forEach((f,i)=> tone(f, i*0.11, 0.14, 'triangle', 0.11));
+  }
+  function playGameOver(win){
+    if(win){ [784,659,880,1047].forEach((f,i)=> tone(f, i*0.13, 0.2, 'triangle', 0.12)); }
+    else { [400,340,280,200].forEach((f,i)=> tone(f, i*0.15, 0.25, 'sawtooth', 0.12)); }
+  }
+  function playTick(){ tone(880,0,0.05,'square',0.06); }
+
+  // ---------- BACKGROUND (realistic-ish battlefield at dusk) ----------
+  const stars = [];
+  const smoke = [];
+  for(let i=0;i<6;i++){
+    smoke.push({ x: Math.random()*W, y: GROUND_Y - 10 - Math.random()*20, r: 18+Math.random()*22, speed: 4+Math.random()*6, phase: Math.random()*Math.PI*2 });
+  }
+  // clouds - layered, drifting at different speeds for depth
+  const clouds = [];
+  for(let i=0;i<5;i++){
+    clouds.push({
+      x: Math.random()*W,
+      y: 20 + Math.random()*(GROUND_Y*0.45),
+      scale: 0.6 + Math.random()*1.1,
+      speed: 1.2 + Math.random()*2.2,
+      puffs: [0,1,2,3].map(()=>({ dx:(Math.random()-0.5)*70, dy:(Math.random()-0.5)*14, r:16+Math.random()*20 }))
+    });
+  }
+  // distant birds - simple animated V shapes
+  const birds = [];
+  for(let i=0;i<3;i++){
+    birds.push({ x: Math.random()*W, y: 30+Math.random()*60, speed: 6+Math.random()*5, phase: Math.random()*10, size: 5+Math.random()*3 });
+  }
+  // precompute ground texture offscreen for performance
+  const groundCanvas = document.createElement('canvas');
+  groundCanvas.width = W; groundCanvas.height = H - GROUND_Y;
+  (function buildGround(){
+    const gctx = groundCanvas.getContext('2d');
+    const gh = groundCanvas.height;
+    const grad = gctx.createLinearGradient(0,0,0,gh);
+    grad.addColorStop(0,'#4a4326');
+    grad.addColorStop(1,'#26210f');
+    gctx.fillStyle = grad;
+    gctx.fillRect(0,0,W,gh);
+    // patches of dirt/grass variance
+    for(let i=0;i<260;i++){
+      const x = Math.random()*W, y = Math.random()*gh;
+      const shade = Math.random() > 0.5 ? 'rgba(90,100,50,0.18)' : 'rgba(20,15,5,0.22)';
+      gctx.fillStyle = shade;
+      gctx.beginPath();
+      gctx.ellipse(x,y, 6+Math.random()*18, 2+Math.random()*6, 0, 0, Math.PI*2);
+      gctx.fill();
+    }
+    // scattered small rocks (with soft shadow for depth)
+    for(let i=0;i<22;i++){
+      const x = Math.random()*W, y = Math.random()*gh;
+      const rw = 3+Math.random()*4, rh = 2+Math.random()*2;
+      gctx.fillStyle = 'rgba(0,0,0,0.25)';
+      gctx.beginPath();
+      gctx.ellipse(x+1.5,y+1.5, rw, rh, Math.random()*Math.PI, 0, Math.PI*2);
+      gctx.fill();
+      gctx.fillStyle = 'rgba(90,85,72,0.7)';
+      gctx.beginPath();
+      gctx.ellipse(x,y, rw, rh, Math.random()*Math.PI, 0, Math.PI*2);
+      gctx.fill();
+    }
+    // small impact craters with raised rim
+    for(let i=0;i<9;i++){
+      const x = Math.random()*W, y = Math.random()*gh, r = 8+Math.random()*14;
+      gctx.beginPath();
+      gctx.ellipse(x,y,r,r*0.45,0,0,Math.PI*2);
+      gctx.fillStyle = 'rgba(10,8,4,0.35)';
+      gctx.fill();
+      gctx.strokeStyle = 'rgba(140,120,80,0.25)';
+      gctx.lineWidth = 2;
+      gctx.beginPath();
+      gctx.ellipse(x,y,r+2,r*0.45+2,0,0,Math.PI*2);
+      gctx.stroke();
+    }
+    // tufts of dry grass for ground-level realism
+    gctx.strokeStyle = 'rgba(150,165,90,0.35)';
+    gctx.lineWidth = 1;
+    for(let i=0;i<140;i++){
+      const x = Math.random()*W, y = Math.random()*gh;
+      for(let j=0;j<3;j++){
+        const lean = (Math.random()-0.5)*6;
+        gctx.beginPath();
+        gctx.moveTo(x+j*2, y);
+        gctx.lineTo(x+j*2+lean, y-6-Math.random()*6);
+        gctx.stroke();
+      }
+    }
+    // faint tread marks
+    gctx.strokeStyle = 'rgba(15,12,6,0.25)';
+    gctx.lineWidth = 3;
+    for(let i=0;i<4;i++){
+      gctx.beginPath();
+      const sy = Math.random()*gh;
+      gctx.moveTo(0, sy);
+      gctx.bezierCurveTo(W*0.3, sy+20, W*0.6, sy-25, W, sy+10);
+      gctx.stroke();
+    }
+  })();
+
+  function drawBackground(time){
+    // sky gradient - dusk battlefield
+    const sky = ctx.createLinearGradient(0,0,0,GROUND_Y);
+    sky.addColorStop(0,'#1a2035');
+    sky.addColorStop(0.55,'#3a3350');
+    sky.addColorStop(0.85,'#a85a3f');
+    sky.addColorStop(1,'#e0983f');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0,0,W,GROUND_Y);
+
+    // sun glow
+    const glow = ctx.createRadialGradient(W*0.78, GROUND_Y-6, 4, W*0.78, GROUND_Y-6, 90);
+    glow.addColorStop(0,'rgba(255,210,140,0.55)');
+    glow.addColorStop(1,'rgba(255,210,140,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0,0,W,GROUND_Y);
+
+    // clouds - soft layered puffs, parallax drift
+    clouds.forEach(c=>{
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.scale(c.scale, c.scale);
+      c.puffs.forEach(p=>{
+        const grd = ctx.createRadialGradient(p.dx,p.dy,2,p.dx,p.dy,p.r);
+        grd.addColorStop(0,'rgba(255,236,214,0.30)');
+        grd.addColorStop(1,'rgba(255,236,214,0)');
+        ctx.fillStyle = grd;
+        ctx.beginPath();
+        ctx.ellipse(p.dx,p.dy,p.r,p.r*0.6,0,0,Math.PI*2);
+        ctx.fill();
+      });
+      ctx.restore();
+      c.x += c.speed*0.02;
+      if(c.x - 90*c.scale > W) c.x = -90*c.scale;
+    });
+
+    // distant birds - simple flapping V shapes
+    birds.forEach(b=>{
+      const flap = Math.sin(time*0.006 + b.phase) * b.size*0.6;
+      ctx.strokeStyle = 'rgba(30,26,22,0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(b.x-b.size, b.y-flap);
+      ctx.lineTo(b.x, b.y);
+      ctx.lineTo(b.x+b.size, b.y-flap);
+      ctx.stroke();
+      b.x += b.speed*0.02;
+      if(b.x > W+20) b.x = -20;
+    });
+
+    // far distant hill silhouette (slow parallax layer)
+    ctx.fillStyle = '#1c1824';
+    const farOffset = (time*0.004) % W;
+    ctx.beginPath();
+    ctx.moveTo(-farOffset, GROUND_Y);
+    ctx.lineTo(-farOffset, GROUND_Y-22);
+    ctx.bezierCurveTo(-farOffset+W*0.2, GROUND_Y-45, -farOffset+W*0.4, GROUND_Y-15, -farOffset+W*0.6, GROUND_Y-30);
+    ctx.bezierCurveTo(-farOffset+W*0.8, GROUND_Y-48, -farOffset+W, GROUND_Y-18, -farOffset+W*1.2, GROUND_Y-35);
+    ctx.lineTo(-farOffset+W*1.2, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+
+    // distant hill silhouette (nearer parallax layer, with a lone watchtower for scale/realism)
+    ctx.fillStyle = '#241f2c';
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    ctx.lineTo(0, GROUND_Y-40);
+    ctx.bezierCurveTo(W*0.15, GROUND_Y-70, W*0.3, GROUND_Y-30, W*0.45, GROUND_Y-55);
+    ctx.bezierCurveTo(W*0.6, GROUND_Y-80, W*0.75, GROUND_Y-35, W, GROUND_Y-60);
+    ctx.lineTo(W, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+    // ruined watchtower silhouette for a touch of battlefield realism
+    ctx.fillRect(W*0.22, GROUND_Y-78, 6, 38);
+    ctx.fillRect(W*0.22-5, GROUND_Y-82, 16, 8);
+
+    // ground texture
+    ctx.drawImage(groundCanvas, 0, GROUND_Y);
+
+    // horizon light line
+    ctx.strokeStyle = 'rgba(255,200,140,0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0,GROUND_Y); ctx.lineTo(W,GROUND_Y); ctx.stroke();
+
+    // drifting smoke plumes for atmosphere
+    smoke.forEach(s=>{
+      const bob = Math.sin(time*0.001 + s.phase) * 6;
+      const grd = ctx.createRadialGradient(s.x, s.y+bob, 2, s.x, s.y+bob, s.r);
+      grd.addColorStop(0,'rgba(180,175,160,0.14)');
+      grd.addColorStop(1,'rgba(180,175,160,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y+bob, s.r, s.r*0.6, 0, 0, Math.PI*2);
+      ctx.fill();
+      s.x += (s.speed*0.02);
+      if(s.x > W+40) s.x = -40;
+    });
+
+    // vignette
+    const vig = ctx.createRadialGradient(W/2,H/2, H*0.3, W/2,H/2, H*0.9);
+    vig.addColorStop(0,'rgba(0,0,0,0)');
+    vig.addColorStop(1,'rgba(0,0,0,0.45)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  // ---------- GAME STATE ----------
+  const MAX_LEVEL = 5;
+  const HITS_TO_WIN = 3;
+  const TANK_R = 15;
+  const BULLET_R = 3.5;
+  const BULLET_SPEED = 6.2;
+
+  const keys = {};
+  window.addEventListener('keydown', e=>{
+    if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(e.code)) e.preventDefault();
+    keys[e.code] = true;
+    if(e.code === 'Escape') togglePause();
+  });
+  window.addEventListener('keyup', e=>{ keys[e.code] = false; });
+
+  const game = {
+    mode: null, // '1P', '2P' or 'NET'
+    level: 1,
+    timeLeft: 45,
+    running: false,
+    inRound: false,
+    paused: false,
+    levelWinsP1: 0,
+    levelWinsP2: 0,
+    countdownHandle: null,
+  };
+
+  // ---------- ONLINE MULTIPLAYER (WebRTC via PeerJS, works across devices/networks) ----------
+  let peer = null, conn = null;
+  const net = {
+    role: null, // 'host' or 'client'
+    connected: false,
+    remoteInput: { dx:0, dy:0, fire:false }
+  };
+  let lastInputSend = 0;
+  let lastStateSend = 0;
+  let clientFireCooldown = 0;
+
+  function makeRoomCode(){
+    const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    let s = '';
+    for(let i=0;i<4;i++) s += chars[Math.floor(Math.random()*chars.length)];
+    return s;
+  }
+
+  function showOnlineMenu(){
+    const overlay = document.getElementById('overlay');
+    overlay.innerHTML = `
+      <h2>MAIN ONLINE</h2>
+      <p>Mainkan lawan teman di perangkat lain (HP, laptop, dll) lewat koneksi langsung antar-browser. Tidak perlu instal apa pun — cukup bagikan kode ruang.</p>
+      <div class="btn-row">
+        <button class="btn" id="btnHost">BUAT RUANG</button>
+        <button class="btn secondary" id="btnJoin">GABUNG RUANG</button>
+      </div>
+      <button class="btn secondary" id="btnBackMenu1" style="margin-top:6px;">KEMBALI</button>
+    `;
+    overlay.classList.remove('hidden');
+    document.getElementById('btnHost').addEventListener('click', hostGame);
+    document.getElementById('btnJoin').addEventListener('click', showJoinForm);
+    document.getElementById('btnBackMenu1').addEventListener('click', showMenu);
+  }
+
+  function showJoinForm(){
+    const overlay = document.getElementById('overlay');
+    overlay.innerHTML = `
+      <h2>GABUNG RUANG</h2>
+      <p>Masukkan kode ruang 4 karakter dari temanmu:</p>
+      <input id="joinCodeInput" autocomplete="off" autocapitalize="characters" maxlength="4" placeholder="KODE">
+      <div class="btn-row">
+        <button class="btn" id="btnJoinConfirm">GABUNG</button>
+        <button class="btn secondary" id="btnBackMenu2">KEMBALI</button>
+      </div>
+      <p class="net-error" id="joinErrorMsg"></p>
+    `;
+    overlay.classList.remove('hidden');
+    const input = document.getElementById('joinCodeInput');
+    input.focus();
+    document.getElementById('btnJoinConfirm').addEventListener('click', ()=>{
+      const code = input.value.trim().toUpperCase();
+      if(code.length < 4){
+        document.getElementById('joinErrorMsg').textContent = 'Kode harus 4 karakter.';
+        return;
+      }
+      joinGame(code);
+    });
+    input.addEventListener('keydown', e=>{ if(e.key === 'Enter') document.getElementById('btnJoinConfirm').click(); });
+    document.getElementById('btnBackMenu2').addEventListener('click', showOnlineMenu);
+  }
+
+  function showConnecting(msg){
+    const overlay = document.getElementById('overlay');
+    overlay.innerHTML = `
+      <h2>MENGHUBUNGKAN</h2>
+      <div class="spinner"></div>
+      <p>${msg || 'Sedang menyambungkan ke lawan...'}</p>
+    `;
+    overlay.classList.remove('hidden');
+  }
+
+  function showNetError(msg){
+    const overlay = document.getElementById('overlay');
+    overlay.innerHTML = `
+      <h2>GAGAL TERHUBUNG</h2>
+      <p class="net-error">${msg}</p>
+      <div class="btn-row">
+        <button class="btn" id="btnRetryOnline">COBA LAGI</button>
+        <button class="btn secondary" id="btnMenuAfterError">MENU UTAMA</button>
+      </div>
+    `;
+    overlay.classList.remove('hidden');
+    document.getElementById('btnRetryOnline').addEventListener('click', showOnlineMenu);
+    document.getElementById('btnMenuAfterError').addEventListener('click', showMenu);
+    if(peer && !peer.destroyed) peer.destroy();
+  }
+
+  function hostGame(){
+    initAudio();
+    const code = makeRoomCode();
+    const overlay = document.getElementById('overlay');
+    overlay.innerHTML = `
+      <h2>RUANG DIBUAT</h2>
+      <p>Bagikan kode ini ke temanmu di perangkat lain, lalu tunggu mereka bergabung:</p>
+      <div class="room-code">${code}</div>
+      <div class="spinner"></div>
+      <p>Menunggu pemain lain bergabung...</p>
+      <button class="btn secondary" id="btnCancelHost">BATAL</button>
+    `;
+    overlay.classList.remove('hidden');
+    document.getElementById('btnCancelHost').addEventListener('click', ()=>{
+      if(peer && !peer.destroyed) peer.destroy();
+      showOnlineMenu();
+    });
+
+    if(peer && !peer.destroyed) peer.destroy();
+    peer = new Peer('arenabaja-' + code, { debug: 0 });
+    peer.on('open', ()=>{ /* code already shown */ });
+    peer.on('connection', c=>{
+      conn = c;
+      conn.on('open', ()=> setupConnection('host'));
+    });
+    peer.on('error', err=>{
+      if(err && err.type === 'unavailable-id'){
+        hostGame(); // room code collision, try a new one
+      } else {
+        showNetError('Tidak dapat membuat ruang. Periksa koneksi internetmu dan coba lagi.');
+      }
+    });
+  }
+
+  function joinGame(code){
+    initAudio();
+    showConnecting('Mencari ruang ' + code + '...');
+    let settled = false;
+    if(peer && !peer.destroyed) peer.destroy();
+    peer = new Peer(undefined, { debug: 0 });
+    const timeout = setTimeout(()=>{
+      if(settled) return;
+      settled = true;
+      showNetError('Waktu koneksi habis. Pastikan kode benar dan coba lagi.');
+    }, 15000);
+    peer.on('open', ()=>{
+      conn = peer.connect('arenabaja-' + code, { reliable: true });
+      conn.on('open', ()=>{
+        if(settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        setupConnection('client');
+      });
+      conn.on('error', ()=>{
+        if(settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        showNetError('Gagal terhubung. Periksa kode ruang.');
+      });
+    });
+    peer.on('error', err=>{
+      if(settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      if(err && err.type === 'peer-unavailable'){
+        showNetError('Ruang dengan kode itu tidak ditemukan.');
+      } else {
+        showNetError('Tidak dapat terhubung ke server. Periksa koneksi internetmu.');
+      }
+    });
+  }
+
+  function setupConnection(role){
+    net.role = role;
+    net.connected = true;
+    conn.on('data', handleNetData);
+    conn.on('close', handleNetDisconnect);
+    startNetMatch(role);
+  }
+
+  function handleNetDisconnect(){
+    if(!net.connected) return;
+    net.connected = false;
+    if(!game.running) return;
+    game.running = false;
+    clearInterval(game.countdownHandle);
+    const overlay = document.getElementById('overlay');
+    overlay.innerHTML = `
+      <h2>KONEKSI TERPUTUS</h2>
+      <p>Sambungan dengan lawan terputus.</p>
+      <div class="btn-row">
+        <button class="btn secondary" id="btnMenuAfterDisconnect">MENU UTAMA</button>
+      </div>
+    `;
+    overlay.classList.remove('hidden');
+    document.getElementById('btnMenuAfterDisconnect').addEventListener('click', showMenu);
+  }
+
+  function sendNetInput(dx,dy,fire){
+    const now = performance.now();
+    if(now - lastInputSend < 33) return;
+    lastInputSend = now;
+    if(conn && conn.open) conn.send({ t:'input', dx, dy, fire });
+  }
+
+  function maybeSendState(now){
+    if(game.mode !== 'NET' || net.role !== 'host') return;
+    if(now - lastStateSend < 50) return;
+    lastStateSend = now;
+    if(!conn || !conn.open) return;
+    conn.send({
+      t:'state',
+      p1:{ x:p1.x, y:p1.y, angle:p1.angle, alive:p1.alive, score:p1.score },
+      p2:{ x:p2.x, y:p2.y, angle:p2.angle, alive:p2.alive, score:p2.score },
+      bullets: bullets.map(b=>({ x:b.x, y:b.y, owner: b.owner===p1 ? 1 : 2 })),
+      timeLeft: game.timeLeft,
+      level: game.level,
+      inRound: game.inRound,
+      levelWinsP1: game.levelWinsP1,
+      levelWinsP2: game.levelWinsP2
+    });
+  }
+
+  function netToast(msg, dur){
+    showToast(msg, dur);
+    if(game.mode === 'NET' && net.role === 'host' && conn && conn.open){
+      conn.send({ t:'toast', msg, dur });
+    }
+  }
+
+  function handleNetData(data){
+    if(!data || !data.t) return;
+    if(data.t === 'input'){
+      net.remoteInput.dx = data.dx; net.remoteInput.dy = data.dy; net.remoteInput.fire = data.fire;
+    } else if(data.t === 'state'){
+      applyNetState(data);
+    } else if(data.t === 'toast'){
+      showToast(data.msg, data.dur);
+    } else if(data.t === 'fx'){
+      spawnExplosionLocal(data.x, data.y, data.color);
+    } else if(data.t === 'pause'){
+      game.paused = data.paused;
+      const overlay = document.getElementById('overlay');
+      if(game.paused){
+        overlay.innerHTML = '<h2>DIJEDA</h2><p>Host menjeda permainan.</p>';
+        overlay.classList.remove('hidden');
+      } else {
+        overlay.classList.add('hidden');
+      }
+    } else if(data.t === 'gameOver'){
+      renderEndScreen(data.p1Win, data.tie, data.levelWinsP1, data.levelWinsP2);
+    }
+  }
+
+  function applyNetState(data){
+    if(!p1 || !p2) return;
+    p1.x = data.p1.x; p1.y = data.p1.y; p1.angle = data.p1.angle; p1.alive = data.p1.alive; p1.score = data.p1.score;
+    p2.x = data.p2.x; p2.y = data.p2.y; p2.angle = data.p2.angle; p2.alive = data.p2.alive; p2.score = data.p2.score;
+    bullets = data.bullets.map(b=>({ x:b.x, y:b.y, owner: b.owner === 1 ? p1 : p2 }));
+    game.timeLeft = data.timeLeft;
+    game.level = data.level;
+    game.inRound = data.inRound;
+    game.levelWinsP1 = data.levelWinsP1;
+    game.levelWinsP2 = data.levelWinsP2;
+    updateHud();
+  }
+
+  function startNetMatch(role){
+    initAudio();
+    game.mode = 'NET';
+    net.role = role;
+    document.getElementById('overlay').classList.add('hidden');
+    showToast(role === 'host' ? 'LAWAN TERHUBUNG!' : 'TERHUBUNG KE HOST!', 1600);
+    if(role === 'host'){
+      game.level = 1;
+      game.levelWinsP1 = 0;
+      game.levelWinsP2 = 0;
+      game.running = true;
+      game.paused = false;
+      startLevel();
+    } else {
+      resetRound();
+      game.running = true;
+      game.paused = false;
+      game.inRound = false;
+      updateHud();
+    }
+    if(!rafRunning){ rafRunning = true; lastTime = performance.now(); requestAnimationFrame(loop); }
+  }
+
+  function makeTank(x,y,color,isAI){
+    return { x,y, angle: isAI ? Math.PI : 0, color, isAI, alive:true, cooldown:0, score:0, speed:2.6 };
+  }
+  let p1, p2, bullets, particles, aiParams;
+
+  function resetRound(){
+    p1 = makeTank(90, GROUND_Y + (H-GROUND_Y)/2, '#8fbf5e', false);
+    p2 = makeTank(W-90, GROUND_Y + (H-GROUND_Y)/2, '#c1453b', game.mode === '1P');
+    bullets = [];
+    particles = [];
+  }
+
+  function levelDuration(lvl){ return Math.max(18, 45 - (lvl-1)*4); }
+  function computeAiParams(lvl){
+    return {
+      speed: 1.8 + lvl*0.28,
+      cooldown: Math.max(380, 1000 - lvl*110),
+      aimTolerance: Math.max(0.15, 0.4 - lvl*0.03),
+      range: 420
+    };
+  }
+
+  function updateRadarDots(){
+    const el = document.getElementById('radarDots');
+    el.innerHTML = '';
+    for(let i=1;i<=MAX_LEVEL;i++){
+      const d = document.createElement('div');
+      d.className = 'radar-dot' + (i <= game.level ? ' on' : '');
+      el.appendChild(d);
+    }
+  }
+
+  function showToast(msg, duration){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._h);
+    t._h = setTimeout(()=> t.classList.remove('show'), duration || 1400);
+  }
+
+  function updateHud(){
+    document.getElementById('levelValue').textContent = game.level + '/' + MAX_LEVEL;
+    document.getElementById('p1Score').textContent = p1.score;
+    document.getElementById('p2Score').textContent = p2.score;
+    const tv = document.getElementById('timerValue');
+    tv.textContent = Math.max(0, Math.ceil(game.timeLeft));
+    tv.classList.toggle('low', game.timeLeft <= 5);
+    if(game.mode === 'NET'){
+      document.getElementById('p1Label').textContent = net.role === 'host' ? 'ANDA' : 'LAWAN';
+      document.getElementById('p2Label').textContent = net.role === 'host' ? 'LAWAN' : 'ANDA';
+    } else {
+      document.getElementById('p1Label').textContent = 'P1';
+      document.getElementById('p2Label').textContent = game.mode === '1P' ? 'CPU' : 'P2';
+    }
+    updateRadarDots();
+  }
+
+  function startLevel(){
+    resetRound();
+    game.timeLeft = levelDuration(game.level);
+    aiParams = computeAiParams(game.level);
+    game.inRound = false;
+    updateHud();
+    netToast('LEVEL ' + game.level, 1200);
+    setTimeout(()=>{
+      game.inRound = true;
+      startCountdown();
+    }, 1300);
+  }
+
+  function startCountdown(){
+    clearInterval(game.countdownHandle);
+    game.countdownHandle = setInterval(()=>{
+      if(game.paused || !game.inRound) return;
+      game.timeLeft -= 1;
+      if(game.timeLeft <= 5 && game.timeLeft > 0) playTick();
+      updateHud();
+      if(game.timeLeft <= 0){
+        resolveTimeout();
+      }
+    }, 1000);
+  }
+
+  function resolveTimeout(){
+    if(p1.score === p2.score){
+      // sudden death: extend a bit
+      game.timeLeft = 10;
+      netToast('SERI! WAKTU TAMBAHAN', 1400);
+      updateHud();
+      return;
+    }
+    const winner = p1.score > p2.score ? p1 : p2;
+    finishLevel(winner);
+  }
+
+  function finishLevel(winnerTank){
+    game.inRound = false;
+    clearInterval(game.countdownHandle);
+    const isP1 = winnerTank === p1;
+    if(isP1) game.levelWinsP1++; else game.levelWinsP2++;
+    playLevelUp();
+    let winnerLabel;
+    if(game.mode === 'NET'){
+      winnerLabel = (isP1 === (net.role === 'host')) ? 'ANDA' : 'LAWAN';
+    } else {
+      winnerLabel = isP1 ? 'PEMAIN 1' : (game.mode==='1P' ? 'KOMPUTER' : 'PEMAIN 2');
+    }
+    netToast(winnerLabel + ' MENANGKAN LEVEL ' + game.level, 1600);
+
+    if(game.level >= MAX_LEVEL){
+      setTimeout(endMatch, 1700);
+    } else {
+      setTimeout(()=>{
+        game.level++;
+        startLevel();
+      }, 1700);
+    }
+  }
+
+  function endMatch(){
+    game.running = false;
+    clearInterval(game.countdownHandle);
+    const p1Win = game.levelWinsP1 > game.levelWinsP2;
+    const tie = game.levelWinsP1 === game.levelWinsP2;
+    playGameOver(p1Win);
+    renderEndScreen(p1Win, tie, game.levelWinsP1, game.levelWinsP2);
+    if(game.mode === 'NET' && net.role === 'host' && conn && conn.open){
+      conn.send({ t:'gameOver', p1Win, tie, levelWinsP1: game.levelWinsP1, levelWinsP2: game.levelWinsP2 });
+    }
+  }
+
+  function renderEndScreen(p1Win, tie, winsP1, winsP2){
+    const overlay = document.getElementById('overlay');
+    overlay.innerHTML = '';
+    const h2 = document.createElement('h2');
+    if(tie){
+      h2.textContent = 'PERTANDINGAN SERI';
+    } else if(game.mode === 'NET'){
+      const iWon = (p1Win === (net.role === 'host'));
+      h2.textContent = iWon ? 'ANDA JUARA!' : 'LAWAN JUARA!';
+    } else if(p1Win){
+      h2.textContent = 'PEMAIN 1 JUARA!';
+    } else {
+      h2.textContent = game.mode === '1P' ? 'KOMPUTER MENANG' : 'PEMAIN 2 JUARA!';
+    }
+    const p = document.createElement('p');
+    const labelP1 = game.mode === 'NET' ? (net.role === 'host' ? 'ANDA' : 'LAWAN') : 'P1';
+    const labelP2 = game.mode === 'NET' ? (net.role === 'host' ? 'LAWAN' : 'ANDA') : (game.mode==='1P'?'CPU':'P2');
+    p.textContent = 'Kemenangan Level — ' + labelP1 + ': ' + winsP1 + '  |  ' + labelP2 + ': ' + winsP2;
+    const row = document.createElement('div');
+    row.className = 'btn-row';
+    const again = document.createElement('button');
+    again.className = 'btn';
+    again.textContent = game.mode === 'NET' ? 'MENU UTAMA' : 'MAIN LAGI';
+    again.onclick = game.mode === 'NET' ? showMenu : (()=> startMatch(game.mode));
+    const row2Btn = document.createElement('button');
+    row2Btn.className = 'btn secondary'; row2Btn.textContent = 'MENU UTAMA';
+    row2Btn.onclick = showMenu;
+    row.appendChild(again);
+    if(game.mode !== 'NET') row.appendChild(row2Btn);
+    overlay.appendChild(h2); overlay.appendChild(p); overlay.appendChild(row);
+    overlay.classList.remove('hidden');
+  }
+
+  function showMenu(){
+    location.reload();
+  }
+
+  function startMatch(mode){
+    initAudio();
+    game.mode = mode;
+    game.level = 1;
+    game.levelWinsP1 = 0;
+    game.levelWinsP2 = 0;
+    game.running = true;
+    game.paused = false;
+    idleActive = false;
+    document.getElementById('overlay').classList.add('hidden');
+    startLevel();
+    if(!rafRunning){ rafRunning = true; lastTime = performance.now(); requestAnimationFrame(loop); }
+  }
+
+  function togglePause(){
+    if(!game.running) return;
+    if(game.mode === 'NET' && net.role === 'client') return; // hanya host yang mengatur jeda saat online
+    game.paused = !game.paused;
+    const overlay = document.getElementById('overlay');
+    if(game.paused){
+      overlay.innerHTML = '<h2>DIJEDA</h2><p>Tekan ESC untuk melanjutkan pertempuran.</p>';
+      overlay.classList.remove('hidden');
+    } else {
+      overlay.classList.add('hidden');
+    }
+    if(game.mode === 'NET' && net.role === 'host' && conn && conn.open){
+      conn.send({ t:'pause', paused: game.paused });
+    }
+  }
+
+  // ---------- ENTITY LOGIC ----------
+  function clamp(v,min,max){ return Math.max(min, Math.min(max, v)); }
+
+  function moveTank(tank, dx, dy, dt){
+    if(dx !== 0 || dy !== 0){
+      const len = Math.hypot(dx,dy);
+      dx /= len; dy /= len;
+      tank.angle = Math.atan2(dy,dx);
+      tank.x = clamp(tank.x + dx*tank.speed*dt*60, TANK_R, W-TANK_R);
+      tank.y = clamp(tank.y + dy*tank.speed*dt*60, GROUND_Y+TANK_R, H-TANK_R);
+    }
+  }
+
+  function fireBullet(tank){
+    if(tank.cooldown > 0) return;
+    bullets.push({
+      x: tank.x + Math.cos(tank.angle)*TANK_R*1.3,
+      y: tank.y + Math.sin(tank.angle)*TANK_R*1.3,
+      vx: Math.cos(tank.angle)*BULLET_SPEED,
+      vy: Math.sin(tank.angle)*BULLET_SPEED,
+      owner: tank
+    });
+    tank.cooldown = tank.isAI ? aiParams.cooldown : 420;
+    playShoot();
+  }
+
+  function spawnExplosion(x,y,color){
+    spawnExplosionLocal(x,y,color);
+    if(game.mode === 'NET' && net.role === 'host' && conn && conn.open){
+      conn.send({ t:'fx', x, y, color });
+    }
+  }
+  function spawnExplosionLocal(x,y,color){
+    for(let i=0;i<16;i++){
+      const a = Math.random()*Math.PI*2;
+      const spd = 1+Math.random()*3;
+      particles.push({ x,y, vx:Math.cos(a)*spd, vy:Math.sin(a)*spd, life:1, color });
+    }
+    playExplosion();
+  }
+
+  function updatePlayerControls(dt){
+    // Player 1 / local device: WASD + space
+    let dx=0, dy=0;
+    if(keys['KeyW']) dy -= 1;
+    if(keys['KeyS']) dy += 1;
+    if(keys['KeyA']) dx -= 1;
+    if(keys['KeyD']) dx += 1;
+    const fire = !!keys['Space'];
+
+    if(game.mode === 'NET'){
+      if(net.role === 'host'){
+        // host simulates both tanks: local WASD for p1, network input for p2
+        if(p1.alive) moveTank(p1, dx, dy, dt);
+        if(p1.alive && fire) fireBullet(p1);
+        if(p2.alive) moveTank(p2, net.remoteInput.dx, net.remoteInput.dy, dt);
+        if(p2.alive && net.remoteInput.fire) fireBullet(p2);
+      } else {
+        // client: never simulates authoritative physics, only sends input + light local feedback
+        sendNetInput(dx, dy, fire);
+        if(clientFireCooldown > 0) clientFireCooldown -= dt*1000;
+        if(fire && clientFireCooldown <= 0){ playShoot(); clientFireCooldown = 420; }
+      }
+      return;
+    }
+
+    if(p1.alive) moveTank(p1, dx, dy, dt);
+    if(p1.alive && fire) fireBullet(p1);
+
+    if(game.mode === '2P'){
+      let dx2=0, dy2=0;
+      if(keys['ArrowUp']) dy2 -= 1;
+      if(keys['ArrowDown']) dy2 += 1;
+      if(keys['ArrowLeft']) dx2 -= 1;
+      if(keys['ArrowRight']) dx2 += 1;
+      if(p2.alive) moveTank(p2, dx2, dy2, dt);
+      if(p2.alive && keys['Enter']) fireBullet(p2);
+    }
+  }
+
+  function updateAI(dt){
+    if(!p2.alive || !p1.alive) return;
+    const dx = p1.x - p2.x, dy = p1.y - p2.y;
+    const dist = Math.hypot(dx,dy);
+    const targetAngle = Math.atan2(dy,dx);
+    p2.angle = targetAngle;
+
+    let mx=0, my=0;
+    if(dist > 240){ mx = dx; my = dy; }
+    else if(dist < 130){ mx = -dx; my = -dy; }
+    else {
+      // strafe perpendicular
+      const t = performance.now()*0.001;
+      mx = -dy * Math.sin(t*0.7);
+      my = dx * Math.sin(t*0.7);
+    }
+    moveTank(p2, mx, my, dt);
+
+    if(dist < aiParams.range && p2.cooldown <= 0){
+      fireBullet(p2);
+    }
+  }
+
+  function updateBullets(dt){
+    for(let i=bullets.length-1;i>=0;i--){
+      const b = bullets[i];
+      b.x += b.vx*dt*60; b.y += b.vy*dt*60;
+      if(b.x < -10 || b.x > W+10 || b.y < GROUND_Y-10 || b.y > H+10){
+        bullets.splice(i,1); continue;
+      }
+      const target = b.owner === p1 ? p2 : p1;
+      if(target.alive && Math.hypot(b.x-target.x, b.y-target.y) < TANK_R+BULLET_R){
+        bullets.splice(i,1);
+        target.alive = false;
+        b.owner.score++;
+        spawnExplosion(target.x, target.y, target.color);
+        updateHud();
+        setTimeout(()=>{
+          if(!game.inRound) return;
+          if(b.owner.score >= HITS_TO_WIN){
+            finishLevel(b.owner);
+          } else {
+            // respawn both at start positions
+            p1.x = 90; p1.y = GROUND_Y + (H-GROUND_Y)/2; p1.alive = true; p1.angle = 0;
+            p2.x = W-90; p2.y = GROUND_Y + (H-GROUND_Y)/2; p2.alive = true; p2.angle = Math.PI;
+          }
+        }, 550);
+      }
+    }
+  }
+
+  function updateParticles(dt){
+    for(let i=particles.length-1;i>=0;i--){
+      const p = particles[i];
+      p.x += p.vx*dt*60; p.y += p.vy*dt*60;
+      p.life -= dt*1.6;
+      if(p.life <= 0) particles.splice(i,1);
+    }
+    // cooldowns
+    if(p1.cooldown>0) p1.cooldown -= dt*1000;
+    if(p2.cooldown>0) p2.cooldown -= dt*1000;
+  }
+
+  // ---------- RENDER ----------
+  function drawTank(tank){
+    if(!tank.alive) return;
+    ctx.save();
+    ctx.translate(tank.x, tank.y);
+    ctx.rotate(tank.angle);
+    // tracks
+    ctx.fillStyle = '#222';
+    ctx.fillRect(-16,-13,32,6);
+    ctx.fillRect(-16,7,32,6);
+    // body
+    ctx.fillStyle = tank.color;
+    ctx.fillRect(-14,-9,28,18);
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-14,-9,28,18);
+    // turret
+    ctx.beginPath();
+    ctx.fillStyle = shade(tank.color, -20);
+    ctx.arc(0,0,9,0,Math.PI*2);
+    ctx.fill();
+    // barrel
+    ctx.fillStyle = shade(tank.color,-35);
+    ctx.fillRect(0,-2.5,20,5);
+    ctx.restore();
+  }
+  function shade(hex, amt){
+    const c = hex.replace('#','');
+    const num = parseInt(c,16);
+    let r = (num>>16)+amt, g = ((num>>8)&0xff)+amt, b = (num&0xff)+amt;
+    r=clamp(r,0,255); g=clamp(g,0,255); b=clamp(b,0,255);
+    return 'rgb('+r+','+g+','+b+')';
+  }
+  function drawBullets(){
+    ctx.fillStyle = '#ffd98a';
+    bullets.forEach(b=>{
+      ctx.beginPath();
+      ctx.arc(b.x,b.y,BULLET_R,0,Math.PI*2);
+      ctx.fill();
+    });
+  }
+  function drawParticles(){
+    particles.forEach(p=>{
+      ctx.globalAlpha = Math.max(0,p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,3,0,Math.PI*2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------- MAIN LOOP ----------
+  let lastTime = performance.now();
+  let rafRunning = false;
+  function loop(now){
+    const dt = Math.min(0.033, (now - lastTime)/1000);
+    lastTime = now;
+
+    drawBackground(now);
+
+    if(game.running && !game.paused){
+      if(game.mode === 'NET' && net.role === 'client'){
+        updatePlayerControls(dt); // sends input to host, no local physics
+        updateParticles(dt); // decay locally-spawned fx particles
+      } else if(game.inRound){
+        updatePlayerControls(dt);
+        if(game.mode === '1P') updateAI(dt);
+        updateBullets(dt);
+        updateParticles(dt);
+      }
+    }
+
+    maybeSendState(now);
+
+    drawTank(p1 || {alive:false});
+    if(p2) drawTank(p2);
+    drawBullets();
+    drawParticles();
+
+    if(game.running){
+      requestAnimationFrame(loop);
+    } else {
+      rafRunning = false;
+    }
+  }
+
+  // draw a static idle background before match starts
+  let idleActive = true;
+  function idleFrame(now){
+    if(!idleActive) return;
+    drawBackground(now);
+    requestAnimationFrame(idleFrame);
+  }
+  requestAnimationFrame(idleFrame);
+
+  // ---------- UI WIRING ----------
+  document.getElementById('btn1P').addEventListener('click', ()=> startMatch('1P'));
+  document.getElementById('btn2P').addEventListener('click', ()=> startMatch('2P'));
+  document.getElementById('btn3P').addEventListener('click', showOnlineMenu);
+  document.getElementById('muteBtn').addEventListener('click', function(){
+    muted = !muted;
+    this.textContent = muted ? '🔇 SUARA OFF' : '🔊 SUARA ON';
+  });
+
+})();
+</script>
+</body>
+</html>
